@@ -59,24 +59,19 @@ func ParseVkCaptchaError(errData map[string]interface{}) *VkCaptchaError {
 		return nil
 	}
 
-	// Extract captcha_sid
+	// Extract captcha_sid. В новом формате VK его нет вовсе: приходят только error_code,
+	// error_msg и redirect_uri с session_token, а картинку заменяет страница not_robot_captcha.
+	// Поэтому отсутствие sid и img больше не считается поводом отбросить ошибку - решатель
+	// solveVkCaptchaAutomatic работает именно от session_token.
 	captchaSid, ok := errData["captcha_sid"].(string)
 	if !ok {
-		// try numeric
 		if sidNum, ok2 := errData["captcha_sid"].(float64); ok2 {
 			captchaSid = fmt.Sprintf("%.0f", sidNum)
-		} else {
-			turnLog("missing captcha_sid in captcha error data")
-			return nil
 		}
 	}
 
 	// Extract captcha_img
-	captchaImg, ok := errData["captcha_img"].(string)
-	if !ok {
-		turnLog("missing captcha_img in captcha error data")
-		return nil
-	}
+	captchaImg, _ := errData["captcha_img"].(string)
 
 	// Extract error_msg
 	errorMsg, ok := errData["error_msg"].(string)
@@ -94,6 +89,12 @@ func ParseVkCaptchaError(errData map[string]interface{}) *VkCaptchaError {
 			turnLog("failed to parse redirect_uri: %v", err)
 			return nil
 		}
+	}
+
+	// Без sid и без session_token решать нечего: это не капча, а какая-то другая ошибка.
+	if captchaSid == "" && sessionToken == "" {
+		turnLog("captcha error without captcha_sid and without session_token")
+		return nil
 	}
 
 	// Extract is_sound_captcha_available

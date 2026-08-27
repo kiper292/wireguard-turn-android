@@ -52,38 +52,28 @@ func ParseVkCaptchaError(errData map[string]interface{}) *VkCaptchaError {
 	}
 	code := int(codeFloat)
 
-	// Extract redirect_uri
-	RedirectURI, ok := errData["redirect_uri"].(string)
-	if !ok {
-		turnLog("missing redirect_uri in captcha error data")
-		return nil
+	// Extract redirect_uri (optional in legacy captcha, primary in not_robot_captcha)
+	var RedirectURI string
+	if rURI, ok := errData["redirect_uri"].(string); ok {
+		RedirectURI = rURI
 	}
 
-	// Extract captcha_sid
-	captchaSid, ok := errData["captcha_sid"].(string)
-	if !ok {
-		// try numeric
-		if sidNum, ok2 := errData["captcha_sid"].(float64); ok2 {
-			captchaSid = fmt.Sprintf("%.0f", sidNum)
-		} else {
-			turnLog("missing captcha_sid in captcha error data")
-			return nil
-		}
+	// Extract captcha_sid (optional in modern smart-captcha)
+	var captchaSid string
+	if sid, ok := errData["captcha_sid"].(string); ok {
+		captchaSid = sid
+	} else if sidNum, ok2 := errData["captcha_sid"].(float64); ok2 {
+		captchaSid = fmt.Sprintf("%.0f", sidNum)
 	}
 
-	// Extract captcha_img
-	captchaImg, ok := errData["captcha_img"].(string)
-	if !ok {
-		turnLog("missing captcha_img in captcha error data")
-		return nil
+	// Extract captcha_img (optional)
+	var captchaImg string
+	if img, ok := errData["captcha_img"].(string); ok {
+		captchaImg = img
 	}
 
 	// Extract error_msg
-	errorMsg, ok := errData["error_msg"].(string)
-	if !ok {
-		turnLog("missing error_msg in captcha error data")
-		return nil
-	}
+	errorMsg, _ := errData["error_msg"].(string)
 
 	// Extract session token if redirect_uri present
 	var sessionToken string
